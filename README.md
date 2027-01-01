@@ -21,7 +21,8 @@ authentication modules are intentionally left for later stages.
 The architecture reserved for later stages is global user identities with
 business-scoped roles. Authentication is planned around short-lived JWT access
 tokens and opaque, hashed refresh tokens; none of those modules or endpoints are
-implemented here.
+implemented on the backend yet. The frontend described below is wired against
+the expected API contract.
 
 ## Local setup
 
@@ -142,3 +143,34 @@ structured logging and observability, and run migrations as a controlled
 deployment step. Add database-backed readiness checks and operational probes
 appropriate to the hosting platform. Add tests against an isolated PostgreSQL
 service in CI; the current focused tests do not require a running database.
+
+## Frontend
+
+The responsive React application lives in `frontend/` and provides signup,
+login, password recovery/reset, and a protected profile screen. It is a
+standalone Vite app and does not change the Python dependency set.
+
+```powershell
+cd frontend
+npm install
+Copy-Item .env.example .env
+npm run dev
+```
+
+Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
+The development server proxies `/api` to `http://localhost:8000` by default.
+Set `VITE_API_PROXY_TARGET` to change that target; set `VITE_API_BASE_URL` in
+`frontend/.env` if calling a separate API host directly. Run frontend checks
+with `npm test` and create a production bundle with `npm run build`.
+
+The frontend is wired to the expected API routes: `POST /api/v1/auth/register`,
+`POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`,
+`POST /api/v1/auth/logout`, `POST /api/v1/auth/forgot-password`,
+`POST /api/v1/auth/reset-password`, and `GET/PATCH /api/v1/users/me`.
+Authentication responses are expected to return an `access_token`; the opaque
+refresh token should be set as an HttpOnly cookie. The frontend keeps the
+short-lived access token in memory, sends cookies with requests, and refreshes
+the session on page load. The backend currently has no auth/profile endpoints,
+so signup, sign-in, recovery, refresh, logout, and profile save need backend
+implementation and matching CORS/cookie settings before the UI can connect to
+real accounts.
